@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2019",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": [
+      "miniprogram-api-typings"
+    ],
+    "lib": [
+      "ES2019"
+    ],
+    "noEmit": true
+  },
+  "include": [
+    "miniprogram/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}

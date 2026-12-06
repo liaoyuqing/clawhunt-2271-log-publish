@@ -1,0 +1,135 @@
+<view class="page publish">
+  <view class="navbar" style="padding-top:{{statusBarHeight}}px">
+    <view class="nav-back" bindtap="onBack" id="nav-back">
+      <text class="nav-back-arrow">‹</text>
+      <text class="nav-back-text">返回</text>
+    </view>
+    <text class="nav-title">发布航海日志</text>
+    <view class="nav-right"></view>
+  </view>
+
+  <scroll-view scroll-y class="scroll" show-scrollbar="{{false}}">
+    <view wx:if="{{notice}}" class="notice" id="page-notice">{{notice}}</view>
+    <view class="card">
+      <t-textarea
+        class="editor"
+        value="{{text}}"
+        placeholder="{{placeholder}}"
+        maxlength="1000"
+        indicator="{{false}}"
+        autosize="{{true}}"
+        bind:change="onTextChange"
+      />
+      <view class="editor-foot">
+        <text class="hint">支持 1-1000 字</text>
+        <text class="counter {{charCount >= 1000 ? 'counter--full' : ''}}">{{charCount}}/1000</text>
+      </view>
+      <view wx:if="{{inlineError}}" class="inline-error" id="inline-error">{{inlineError}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">图片</text>
+        <text class="muted">{{imageCount}}/9</text>
+      </view>
+      <view class="grid" id="image-grid">
+        <view wx:for="{{images}}" wx:key="id" class="cell" id="cell-{{item.id}}">
+          <image class="thumb" src="{{item.localPath}}" mode="aspectFill" />
+          <view wx:if="{{item.status === 'uploading'}}" class="mask">
+            <view class="progress">
+              <view class="progress-bar" style="width:{{item.progress}}%"></view>
+            </view>
+            <text class="progress-text">{{item.progress}}%</text>
+          </view>
+          <view
+            wx:if="{{item.status === 'failed'}}"
+            class="mask mask--failed"
+            catchtap="onRetry"
+            data-id="{{item.id}}"
+            id="retry-{{item.id}}"
+          >
+            <text class="retry">重试</text>
+          </view>
+          <view wx:if="{{item.status === 'done'}}" class="badge-done">已上传</view>
+          <view class="cell-tools">
+            <text class="tool" catchtap="onMoveLeft" data-id="{{item.id}}">左移</text>
+            <text class="tool" catchtap="onMoveRight" data-id="{{item.id}}">右移</text>
+            <text class="tool tool--danger" catchtap="onRemoveImage" data-id="{{item.id}}">删除</text>
+          </view>
+        </view>
+        <view class="cell cell--add {{imageCount >= 9 ? 'cell--add-full' : ''}}" bindtap="onChooseImages" id="add-image">
+          <text class="add-icon">+</text>
+          <text class="add-text">{{imageCount}}/9</text>
+        </view>
+      </view>
+      <view class="upload-summary" id="upload-summary">{{summaryText}}</view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">标签</text>
+        <text class="muted">最多 3 个</text>
+      </view>
+      <view class="tag-row">
+        <view
+          wx:for="{{tagOptions}}"
+          wx:key="value"
+          class="tag-item"
+          catchtap="onToggleTag"
+          data-value="{{item.value}}"
+          id="tag-{{item.value}}"
+        >
+          <t-tag size="medium" variant="{{item.selected ? 'dark' : 'light-outline'}}" theme="{{item.selected ? 'primary' : 'default'}}">{{item.label}}</t-tag>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">关联活动</text>
+        <text class="muted">仅显示已签到</text>
+      </view>
+      <view
+        wx:for="{{activities}}"
+        wx:key="id"
+        class="activity-row {{activityId === item.id ? 'activity-row--on' : ''}}"
+        bindtap="onPickActivity"
+        data-id="{{item.id}}"
+      >
+        <text class="activity-title">{{item.title}}</text>
+        <text class="activity-check">{{item.checkinAt}}</text>
+      </view>
+      <view wx:if="{{activities.length === 0}}" class="empty">暂无可关联的已签到活动</view>
+    </view>
+
+    <view class="card card--gate">
+      <text class="gate-text" id="gate-hint">{{gateHint}}</text>
+      <text class="gate-scenario">演示场景：{{scenarioLabel}}</text>
+    </view>
+
+    <view class="bottom-space"></view>
+  </scroll-view>
+
+  <view wx:if="{{showLeaveConfirm}}" class="dialog-mask" id="leave-mask" catchtap="onLeaveCancel">
+    <view class="dialog" catchtap="noop" id="leave-dialog">
+      <view class="dialog-title">放弃编辑？</view>
+      <view class="dialog-body">当前内容还没有发布，离开后不会保存。</view>
+      <view class="dialog-actions">
+        <view class="dialog-btn" catchtap="onLeaveCancel" id="leave-cancel">继续编辑</view>
+        <view class="dialog-btn dialog-btn--danger" catchtap="onLeaveConfirm" id="leave-confirm">放弃</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="footer">
+    <t-button
+      theme="primary"
+      size="large"
+      block
+      disabled="{{!canPublish}}"
+      loading="{{publishing}}"
+      bind:tap="onPublish"
+      id="publish-button"
+    >发布</t-button>
+  </view>
+</view>

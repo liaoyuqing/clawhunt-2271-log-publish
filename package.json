@@ -1,0 +1,21 @@
+{
+  "name": "clawhunt-2271-mini-log-publish",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mini program publish page: text, nine-image direct upload queue, tags and submit feedback",
+  "scripts": {
+    "build": "node scripts/copy-tdesign.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "^1.18.0"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "^5.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

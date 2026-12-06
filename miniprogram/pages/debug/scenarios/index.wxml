@@ -1,0 +1,36 @@
+<view class="page debug">
+  <view class="debug-head">发布时间（mock 返回开关）</view>
+  <view
+    wx:for="{{rows}}"
+    wx:key="value"
+    class="row {{item.active ? 'row--on' : ''}}"
+    bindtap="onPick"
+    data-value="{{item.value}}"
+    id="scenario-{{item.value}}"
+  >
+    <view class="row-main">
+      <text class="row-label">{{item.label}}</text>
+      <text class="row-desc">{{item.desc}}</text>
+    </view>
+    <text class="row-check">{{item.active ? '✓' : ''}}</text>
+  </view>
+
+  <view class="debug-head debug-head--gap">取证开关（只影响模拟器演示）</view>
+  <view
+    wx:for="{{switches}}"
+    wx:key="key"
+    class="row {{item.on ? 'row--on' : ''}}"
+    bindtap="onToggle"
+    data-key="{{item.key}}"
+    id="flag-{{item.key}}"
+  >
+    <view class="row-main">
+      <text class="row-label">{{item.label}}</text>
+      <text class="row-desc">{{item.desc}}</text>
+    </view>
+    <text class="row-check">{{item.on ? '开' : '关'}}</text>
+  </view>
+
+  <view class="reset" bindtap="onReset" id="debug-reset">恢复默认</view>
+  <view class="tip">这些开关只替换 mock 数据来源，不跳过任何前端校验：上限、体积、门禁、错误映射仍是同一套代码。</view>
+</view>

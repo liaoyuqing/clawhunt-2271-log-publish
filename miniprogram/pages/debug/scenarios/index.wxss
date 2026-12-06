@@ -1,0 +1,69 @@
+.debug {
+  padding: 24rpx;
+  background: #f5f6f8;
+  min-height: 100vh;
+}
+
+.debug-head {
+  font-size: 26rpx;
+  color: #8d939e;
+  margin: 8rpx 4rpx 16rpx;
+}
+
+.debug-head--gap {
+  margin-top: 36rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22rpx 24rpx;
+  margin-bottom: 12rpx;
+  border-radius: 16rpx;
+  background: #ffffff;
+  border: 2rpx solid transparent;
+}
+
+.row--on {
+  border-color: #0052d9;
+  background: #f2f6ff;
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+}
+
+.row-label {
+  font-size: 28rpx;
+  color: #1f2329;
+}
+
+.row-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #8d939e;
+}
+
+.row-check {
+  font-size: 26rpx;
+  color: #0052d9;
+}
+
+.reset {
+  margin-top: 24rpx;
+  padding: 22rpx;
+  text-align: center;
+  border-radius: 16rpx;
+  background: #ffffff;
+  color: #d54941;
+  font-size: 28rpx;
+}
+
+.tip {
+  margin-top: 20rpx;
+  font-size: 22rpx;
+  color: #a6acb6;
+  line-height: 1.6;
+}

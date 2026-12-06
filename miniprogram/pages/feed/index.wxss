@@ -1,0 +1,85 @@
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32rpx 32rpx 16rpx;
+}
+
+.feed-title {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.feed-actions {
+  display: flex;
+  align-items: center;
+}
+
+.feed-link {
+  margin-right: 24rpx;
+  font-size: 26rpx;
+  color: #8d939e;
+}
+
+.feed-publish {
+  font-size: 26rpx;
+  color: #0052d9;
+}
+
+.feed-list {
+  padding: 0 24rpx;
+}
+
+.post {
+  background: #ffffff;
+  border-radius: 20rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.post-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12rpx;
+}
+
+.pin {
+  margin-right: 12rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  background: #fff1e8;
+  color: #ed7b2f;
+  font-size: 20rpx;
+}
+
+.post-time {
+  font-size: 22rpx;
+  color: #a6acb6;
+}
+
+.post-content {
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 14rpx;
+}
+
+.post-tag {
+  margin-right: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #f2f3f5;
+  color: #5c6270;
+  font-size: 22rpx;
+}
+
+.feed-empty {
+  padding: 80rpx 0;
+  text-align: center;
+  color: #a6acb6;
+  font-size: 26rpx;
+}

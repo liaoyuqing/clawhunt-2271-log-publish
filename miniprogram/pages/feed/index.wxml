@@ -1,0 +1,23 @@
+<view class="page feed">
+  <view class="feed-head">
+    <text class="feed-title">航海日志</text>
+    <view class="feed-actions">
+      <text class="feed-link" bindtap="onOpenDebug" id="open-debug">场景</text>
+      <text class="feed-publish" bindtap="onCompose" id="compose">+ 发布</text>
+    </view>
+  </view>
+
+  <view class="feed-list">
+    <view wx:for="{{posts}}" wx:key="id" class="post">
+      <view class="post-head">
+        <text wx:if="{{item.pinned}}" class="pin">置顶</text>
+        <text class="post-time">{{item.createdAt}}</text>
+      </view>
+      <text class="post-content">{{item.content}}</text>
+      <view wx:if="{{item.tags.length > 0}}" class="post-tags">
+        <text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="*this" class="post-tag">{{tag}}</text>
+      </view>
+    </view>
+    <view wx:if="{{posts.length === 0}}" class="feed-empty">还没有动态，发布第一条吧</view>
+  </view>
+</view>
