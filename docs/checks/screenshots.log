@@ -1,0 +1,15 @@
+# 截图/录屏取证清单（node scripts/screenshots.mjs 生成）
+# 目录 docs/screenshots，共 11 个文件；截图来自微信开发者工具 iPhone 12 模拟器 iPhone 12/13 Pro 逻辑 390x844 的 428x926 实际像素
+file                              bytes                             头尾标记                              尺寸                                sha256（前 16 位）
+ac1-image-limit-10th.jpg          37489                             FFD8..FFD9                        428x926                           b0a39fe99ee2e09f
+ac2-uploading-gate.jpg            35340                             FFD8..FFD9                        428x926                           6fb95bfee1e0a883
+ac3-422-contact.jpg               36471                             FFD8..FFD9                        428x926                           22c262f60c210c2a
+ac3-429-ratelimit.jpg             35928                             FFD8..FFD9                        428x926                           c6fc1daf9227df55
+ac4-frame-05-left.jpg             24983                             FFD8..FFD9                        428x926                           f289e0ecbc03fb91
+ac4-leave-confirm.jpg             31813                             FFD8..FFD9                        428x926                           8c8e7b6e836fd4ea
+ac4-leave-confirm.mp4             160248                            ftyp                              -                                 68e405ee7caf0280
+ac5-retry-success.jpg             34395                             FFD8..FFD9                        428x926                           2ae62e268e568124
+ac5-upload-failed.jpg             34410                             FFD8..FFD9                        428x926                           f777d8b3287d1b8c
+ac6-publish-pending-review.jpg    35887                             FFD8..FFD9                        428x926                           381a8ac9345b7f3c
+ac6-publish-published.jpg         30278                             FFD8..FFD9                        428x926                           ad169979f629c2e6
+共 11 个，头尾标记与尺寸全部合格：11，异常：0
