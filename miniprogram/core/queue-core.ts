@@ -44,7 +44,8 @@ export function finish(items: Item[], id: string, ok: boolean): Item[] {
 // 失败图不算到位：重试成功或删掉该张后才算全部就绪。
 export function tally(items: Item[]) {
   const done = countOf(items, 'done');
-  return { allUploaded: done > 0 && done === items.length, failedCount: countOf(items, 'failed'), uploadingCount: countOf(items, 'uploading') };
+  // 零图片也是「全部到位」：与 evaluateGate 的 images_pending 判据保持同一语义。
+  return { allUploaded: done === items.length, failedCount: countOf(items, 'failed'), uploadingCount: countOf(items, 'uploading') };
 }
 // 门禁：reasons 只说明为何不能发，提示文案由调用方映射。
 export function evaluateGate(input: { text: string; items: Item[]; tagCount: number; publishing: boolean }) {

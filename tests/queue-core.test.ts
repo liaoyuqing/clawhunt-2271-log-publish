@@ -105,7 +105,7 @@ describe('失败重试与进度（AC5）', () => {
   it('概览里失败数、在传数、是否全部到位各算各的', () => {
     const items = finish(beginUpload(fill(3), 'img-t1-2'), 'img-t1-2', false);
     expect(tally(items)).toEqual({ allUploaded: false, failedCount: 1, uploadingCount: 0 });
-    expect(tally([])).toEqual({ allUploaded: false, failedCount: 0, uploadingCount: 0 });
+    expect(tally([])).toEqual({ allUploaded: true, failedCount: 0, uploadingCount: 0 });
   });
 });
 
