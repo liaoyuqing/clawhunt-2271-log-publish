@@ -6,7 +6,6 @@ const base: GateInput = {
   text: '今天跟着船队跑了一趟近海航线，风浪比想象中小。',
   imageCount: 0,
   uploadingCount: 0,
-  failedCount: 0,
   allUploaded: false,
   tagCount: 0,
   publishing: false,
@@ -24,14 +23,22 @@ describe('发布门禁（AC2）', () => {
     expect(state.reasons).toContain('images_uploading');
   });
 
-  it('有图且存在失败项时不可发布，即使没有正在上传的图', () => {
-    const state = evaluateGate({ ...base, imageCount: 2, uploadingCount: 0, failedCount: 1, allUploaded: false });
+  it('有失败图但已无在传的图时，仍按图片未到位拦下，且只报 pending', () => {
+    const state = evaluateGate({ ...base, imageCount: 2, uploadingCount: 0, allUploaded: false });
     expect(state.enabled).toBe(false);
-    expect(state.reasons).toContain('images_failed');
+    expect(state.reasons).toEqual(['images_pending']);
+  });
+
+  it('删掉失败图后（图片张数减一且全部到位）即可发布', () => {
+    const failedState = evaluateGate({ ...base, imageCount: 2, uploadingCount: 0, allUploaded: false });
+    expect(failedState.enabled).toBe(false);
+    const afterRemove = evaluateGate({ ...base, imageCount: 1, uploadingCount: 0, allUploaded: true });
+    expect(afterRemove.enabled).toBe(true);
+    expect(afterRemove.reasons).toHaveLength(0);
   });
 
   it('图片全部上传完成、正文合法时恢复可发布', () => {
-    const state = evaluateGate({ ...base, imageCount: 9, uploadingCount: 0, failedCount: 0, allUploaded: true });
+    const state = evaluateGate({ ...base, imageCount: 9, uploadingCount: 0, allUploaded: true });
     expect(state.enabled).toBe(true);
     expect(state.reasons).toHaveLength(0);
   });

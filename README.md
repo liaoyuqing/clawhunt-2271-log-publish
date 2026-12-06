@@ -17,7 +17,7 @@
 | `miniprogram/core/leave-guard.ts` | 未发布内容离开确认 |
 | `miniprogram/core/text.ts`、`tags.ts`、`activity.ts` | 字数、标签上限、已签到活动过滤 |
 | `miniprogram/services/` | mock 接口、上传依赖注入、演示开关 |
-| `tests/` | vitest 用例（7 个文件 40 例） |
+| `tests/` | vitest 用例（7 个文件 41 例） |
 | `docs/screenshots/` | 开发者工具模拟器取证截图与录屏 |
 | `docs/checks/` | typecheck 与测试的原始日志 |
 
@@ -45,7 +45,7 @@ $ npm run typecheck
 
 $ npm test
  Test Files  7 passed (7)
-      Tests  40 passed (40)
+      Tests  41 passed (41)
 ```
 
 ## 用微信开发者工具打开
@@ -72,9 +72,9 @@ $ npm test
 - 正文 1–1000 字，按 Unicode 码点计数（emoji 算 1 个字），超限当场截断并回写。
 - 图片最多 9 张：已满时不再调起相册，直接提示「最多只能上传 9 张图片」。
 - 单张超过 5MB 先 `wx.compressImage`；压缩后仍超 5MB 就提示并跳过该张。
-- 每张显示进度，失败可点该张单独重试，支持删除与左移/右移。
+- 每张显示进度，失败可点该张单独重试，支持删除与左移/右移；只有全部图片到位（重试成功或删掉失败图）才允许发布。
 - 上传链路：`POST /api/mini/posts/upload-token` 拿凭证 → `wx.uploadFile` 直传对象存储。
-- 全部图片上传成功、正文合法，发布按钮才可点。
+- 图片全部到位、正文合法、标签不超限且未在提交中，发布按钮才可点；失败图不单独拦一道，删掉或重试成功即放行。
 - 标签最多 3 个，第 4 个被拒并提示。
 - 关联活动来自「我报名且已签到」的活动列表。
 - `published` 回信息流并把新动态置顶；`pending_review` 提示「已提交，审核通过后展示」；
@@ -97,7 +97,7 @@ $ npm test
 | `ac6-publish-published.jpg` | 发布成功回到信息流并置顶 |
 | `ac6-publish-pending-review.jpg` | 待审核提示 |
 
-录屏由连续帧合成，帧源与合成命令见 `docs/screenshots/` 说明。
+录屏由开发者工具里连续 6 次模拟器截图按操作顺序合成为 mp4，覆盖「空白页 → 输入 35 字 → 点返回弹层 → 点继续编辑内容仍在 → 再点返回 → 点放弃回到信息流」。
 
 ## 许可
 

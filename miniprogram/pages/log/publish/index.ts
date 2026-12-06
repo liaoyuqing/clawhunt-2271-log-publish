@@ -109,7 +109,6 @@ Page({
       text: this.data.text,
       imageCount: snapshot.items.length,
       uploadingCount: snapshot.uploadingCount,
-      failedCount: snapshot.failedCount,
       allUploaded: snapshot.allUploaded,
       tagCount: this.data.tags.length,
       publishing: this.data.publishing,
@@ -122,7 +121,7 @@ Page({
       uploadingCount: snapshot.uploadingCount,
       failedCount: snapshot.failedCount,
       canPublish: gate.enabled,
-      gateHint: gate.enabled ? '可以发布' : gateHintOf(gate.reasons),
+      gateHint: gate.enabled ? '可以发布' : gateHintOf(gate.reasons, snapshot.failedCount),
     });
   },
 
@@ -283,7 +282,6 @@ Page({
       text: this.data.text,
       imageCount: snapshot.items.length,
       uploadingCount: snapshot.uploadingCount,
-      failedCount: snapshot.failedCount,
       allUploaded: snapshot.allUploaded,
       tagCount: this.data.tags.length,
       publishing: false,
@@ -291,7 +289,7 @@ Page({
     if (!gate.enabled) {
       if (gate.reasons.indexOf('text_invalid') >= 0) {
         this.setData({ inlineError: this.data.text.length === 0 ? COPY.textRequired : COPY.textTooLong });
-      } else if (gate.reasons.indexOf('images_pending') >= 0 || gate.reasons.indexOf('images_failed') >= 0) {
+      } else if (gate.reasons.indexOf('images_pending') >= 0) {
         this.showToast('请等待图片上传完成');
       }
       return;
@@ -400,12 +398,12 @@ Page({
   },
 });
 
-function gateHintOf(reasons: string[]): string {
+function gateHintOf(reasons: string[], failedCount: number): string {
   if (reasons.indexOf('images_uploading') >= 0 || reasons.indexOf('images_pending') >= 0) {
+    if (reasons.indexOf('images_uploading') < 0 && failedCount > 0) {
+      return '有图片上传失败，请重试或删除';
+    }
     return '图片上传中，全部完成后才可发布';
-  }
-  if (reasons.indexOf('images_failed') >= 0) {
-    return '有图片上传失败，请重试或删除';
   }
   if (reasons.indexOf('text_invalid') >= 0) {
     return '请填写 1-1000 字的内容';
