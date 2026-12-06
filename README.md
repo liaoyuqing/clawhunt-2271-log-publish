@@ -12,6 +12,8 @@
 | `miniprogram/pages/feed/` | 信息流页，发布成功后新动态置顶 |
 | `miniprogram/core/queue-core.ts` | 队列纯逻辑（不引用 wx）：入队限额、进度、排序、发布门禁、`tally` |
 | `miniprogram/core/upload-queue.ts` | 适配层：串压缩结果、上传凭证、`wx.uploadFile`、单张重试与变更通知 |
+| `miniprogram/core/token-broker.ts` | 上传凭证缓存：同一批共用一份，重试只换下一次取用的凭据 |
+| `miniprogram/core/publish-controller.ts` | 页面决策：图片摘要、门禁提示语、发布结果分流、离开确认 |
 | `miniprogram/core/queue-ports.ts` | 适配层端口类型，测试注入替身用 |
 | `miniprogram/core/picker.ts` | 选图名额与 `wx.chooseMedia` 调用参数 |
 | `miniprogram/core/gate.ts` | 门禁的对外出口，转出 `queue-core` 的 `evaluateGate` |
@@ -74,9 +76,9 @@ $ npm test
 - 正文 1–1000 字，按 Unicode 码点计数（emoji 算 1 个字），超限当场截断并回写。
 - 图片最多 9 张：已满时不再调起相册，直接提示「最多只能上传 9 张图片」。
 - 队列 id 用「盐 + 单调计数」生成，只作渲染与去重用途，不承担唯一性或权限语义。
-- 单张超过 5MB 先 `wx.compressImage`；压缩后仍超 5MB 就提示并跳过该张。
+- 单张超过 5MB 才 `wx.compressImage`，压完重新量体积；仍超 5MB 就提示并跳过该张（压缩器不保证压到阈值以下，所以必须复测）。
 - 每张显示进度，失败可点该张单独重试，支持删除与左移/右移；只有全部图片到位（重试成功或删掉失败图）才允许发布。
-- 上传链路：`POST /api/mini/posts/upload-token` 拿凭证 → `wx.uploadFile` 直传对象存储。
+- 上传链路：`POST /api/mini/posts/upload-token` 拿凭证 → `wx.uploadFile` 直传对象存储；凭证在同一批上传里复用，重试时只作废缓存、不吊销别的图正在用的那份，上传走串行链，同一时刻只有一张在传。
 - 图片全部到位、正文合法、标签不超限且未在提交中，发布按钮才可点；失败图不单独拦一道，删掉或重试成功即放行。
 - 标签最多 3 个，第 4 个被拒并提示。
 - 关联活动来自「我报名且已签到」的活动列表。
