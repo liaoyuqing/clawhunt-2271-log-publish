@@ -5,3 +5,6 @@ node_modules/
 project.private.config.json
 coverage/
 .vitest/
+
+# tdesign 组件由 npm run build 拷贝，不进版本库，避免仓库背上 1.5MB 第三方产物
+miniprogram/miniprogram_npm/
