@@ -1,4 +1,5 @@
 import { COMPRESS_QUALITY, MAX_IMAGE_BYTES } from '../core/constants';
+import { afterCompress, needsCompress } from '../core/queue-core';
 import type { QueueDeps, UploadContext } from '../core/queue-ports';
 import { fetchUploadToken } from './publish-api';
 import { MOCK_MODE, UPLOAD_FILE_FIELD } from './config';
@@ -38,14 +39,17 @@ function compressOf(filePath: string, quality: number): Promise<string> {
   });
 }
 
-/** 选图先量体积，超 5MB 的压一次再量，压完还超限的记下来由页面提示。 */
+/**
+ * 选图三步：量体积 → 超限才压一次 → 压完重新量。
+ * compressImage 不保证达标，因此必须 afterCompress 复测；仍超限的不进 ready，由队列回 oversize。
+ */
 async function prepareOf(paths: string[]): Promise<{ ready: { path: string; size: number }[]; oversize: boolean }> {
   const ready: { path: string; size: number }[] = [];
   let oversize = false;
   for (const raw of paths) {
     let path = raw;
     let size = await statOf(raw);
-    if (size > MAX_IMAGE_BYTES) {
+    if (needsCompress(size)) {
       try {
         path = await compressOf(raw, COMPRESS_QUALITY);
         size = await statOf(path);
@@ -53,7 +57,7 @@ async function prepareOf(paths: string[]): Promise<{ ready: { path: string; size
         oversize = true;
         continue;
       }
-      if (size > MAX_IMAGE_BYTES) {
+      if (!afterCompress(size).ok) {
         oversize = true;
         continue;
       }

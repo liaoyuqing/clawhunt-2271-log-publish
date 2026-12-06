@@ -19,7 +19,7 @@
 | `miniprogram/core/leave-guard.ts` | 未发布内容离开确认 |
 | `miniprogram/core/text.ts`、`tags.ts`、`activity.ts` | 字数、标签上限、已签到活动过滤 |
 | `miniprogram/services/` | mock 接口、上传依赖注入、演示开关 |
-| `tests/` | vitest 用例（7 个文件 41 例） |
+| `tests/` | vitest 用例（10 个文件 61 例） |
 | `docs/screenshots/` | 开发者工具模拟器取证截图与录屏 |
 | `docs/checks/` | typecheck 与测试的原始日志 |
 
@@ -46,8 +46,8 @@ $ npm run typecheck
 （无输出，退出码 0）
 
 $ npm test
- Test Files  7 passed (7)
-      Tests  41 passed (41)
+ Test Files  10 passed (10)
+      Tests  61 passed (61)
 ```
 
 ## 用微信开发者工具打开

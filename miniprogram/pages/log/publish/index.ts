@@ -1,12 +1,8 @@
 import { UploadQueue } from '../../../core/upload-queue';
 import type { Item } from '../../../core/queue-core';
-import { tally } from '../../../core/queue-core';
+import { canPublish, needsUnloadGuard, onLeaveRequest, onPublishResult, viewOf } from '../../../core/publish-controller';
 import { clampText } from '../../../core/text';
 import { TAG_OPTIONS, toggleTag } from '../../../core/tags';
-import type { TagOption } from '../../../core/tags';
-import { evaluateGate } from '../../../core/gate';
-import { mapPublishError, readPublishSuccess } from '../../../core/error-map';
-import { createDraftSnapshot, isDirty, shouldConfirmLeave } from '../../../core/leave-guard';
 import { COPY, MAX_IMAGES } from '../../../core/constants';
 import { pickImages } from '../../../core/picker';
 import type { ChooseMediaLike } from '../../../core/picker';
@@ -16,68 +12,24 @@ import { toFault } from '../../../services/api-error';
 import { createQueueDeps } from '../../../services/upload-deps';
 import { pickDemoMedia, readDemoFlags } from '../../../services/demo';
 
-interface ActivityRow {
-  id: string;
-  title: string;
-  checkinAt: string;
-}
+interface ActivityRow { id: string; title: string; checkinAt: string }
+const LABEL: Record<Scenario, string> = { published: '发布即展示', pending_review: '发布后待审核', contact: '422 联系方式拦截', rate_limit: '429 次数超限' };
 
-interface TagView extends TagOption {
-  selected: boolean;
-}
-
-const SCENARIO_LABEL: Record<Scenario, string> = {
-  published: '发布即展示',
-  pending_review: '发布后待审核',
-  contact: '422 联系方式拦截',
-  rate_limit: '429 次数超限',
-};
-
-function formatNow(): string {
+function now(): string {
   const d = new Date();
-  const pad = (n: number) => (n < 10 ? '0' + n : '' + n);
-  return (
-    d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
-  );
-}
-
-function summaryOf(items: Item[]): string {
-  const state = tally(items);
-  if (items.length === 0) {
-    return '最多 9 张，单张不超过 5MB';
-  }
-  if (state.failedCount > 0) {
-    return '有 ' + state.failedCount + ' 张上传失败，点击图片可单独重试';
-  }
-  if (state.uploadingCount > 0) {
-    return '正在上传，完成 ' + (items.length - state.uploadingCount) + '/' + items.length;
-  }
-  return '全部 ' + items.length + ' 张已上传完成';
+  const p = (n: number) => (n < 10 ? '0' + n : '' + n);
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
 
 Page({
   data: {
-    text: '',
-    charCount: 0,
-    placeholder: COPY.placeholder,
-    images: [] as Item[],
-    imageCount: 0,
-    summaryText: '最多 9 张，单张不超过 5MB',
-    allUploaded: false,
-    uploadingCount: 0,
-    failedCount: 0,
-    canPublish: false,
-    gateHint: '填写内容后可发布',
-    publishing: false,
-    tags: [] as string[],
-    tagOptions: TAG_OPTIONS.map((item) => ({ ...item, selected: false })) as TagView[],
-    activities: [] as ActivityRow[],
-    activityId: '',
-    inlineError: '',
-    notice: '',
-    showLeaveConfirm: false,
-    scenario: 'published' as Scenario,
-    scenarioLabel: SCENARIO_LABEL.published,
+    text: '', charCount: 0, placeholder: COPY.placeholder,
+    images: [] as Item[], imageCount: 0, summaryText: '最多 9 张，单张不超过 5MB',
+    allUploaded: false, uploadingCount: 0, failedCount: 0, canPublish: false,
+    gateHint: '填写内容后可发布', publishing: false,
+    tags: [] as string[], tagOptions: TAG_OPTIONS.map((it) => ({ ...it, selected: false })),
+    activities: [] as ActivityRow[], activityId: '', inlineError: '', notice: '',
+    showLeaveConfirm: false, scenario: 'published' as Scenario, scenarioLabel: LABEL.published,
     statusBarHeight: 20,
   },
 
@@ -85,71 +37,31 @@ Page({
   published: false,
 
   onLoad() {
-    const info = wx.getWindowInfo();
-    this.setData({ statusBarHeight: info.statusBarHeight || 20 });
+    this.setData({ statusBarHeight: wx.getWindowInfo().statusBarHeight || 20 });
     const queue = new UploadQueue(createQueueDeps());
-    // 队列变化直接推给页面，页面只负责重算展示与门禁。
     queue.onChange = (items) => this.applySnapshot(items);
     this.queue = queue;
     const scenario = readScenario();
-    this.setData({ scenario, scenarioLabel: SCENARIO_LABEL[scenario] });
-    fetchActivities()
-      .then((rows) => this.setData({ activities: rows }))
-      .catch(() => this.setData({ activities: [] }));
+    this.setData({ scenario, scenarioLabel: LABEL[scenario] });
+    fetchActivities().then((rows) => this.setData({ activities: rows }));
   },
 
-  onUnload() {
-    if (this.queue) {
-      this.queue.onChange = null;
-    }
-  },
+  onUnload() { if (this.queue) this.queue.onChange = null },
 
-  /** 队列列表是唯一真相源：图片、上传状态与发布门禁都从这里重算。 */
+  /** 队列是唯一真相源：要刷新的字段由 controller 算好，页面只落盘。 */
   applySnapshot(items: Item[]) {
-    const state = tally(items);
-    const gate = evaluateGate({
-      text: this.data.text,
-      items,
-      tagCount: this.data.tags.length,
-      publishing: this.data.publishing,
-    });
-    this.setData({
-      images: items,
-      imageCount: items.length,
-      summaryText: summaryOf(items),
-      allUploaded: state.allUploaded,
-      uploadingCount: state.uploadingCount,
-      failedCount: state.failedCount,
-      canPublish: gate.enabled,
-      gateHint: gate.enabled ? '可以发布' : gateHintOf(gate.reasons, state.failedCount),
-    });
+    this.setData(viewOf({ text: this.data.text, items, tagCount: this.data.tags.length, publishing: this.data.publishing }));
   },
 
   refreshGate() {
-    if (this.queue) {
-      this.applySnapshot(this.queue.list());
-    }
-    this.syncUnloadGuard();
+    if (this.queue) this.applySnapshot(this.queue.list());
+    if (needsUnloadGuard(this.leaveState())) wx.enableAlertBeforeUnload({ message: COPY.leaveConfirm });
+    else wx.disableAlertBeforeUnload();
   },
 
-  /**
-   * 除页面内"返回"按钮外，也守住导航栏返回与手势返回：
-   * 有未发布内容时开启系统级离开确认，内容清空或已发布后关闭。
-   */
-  syncUnloadGuard() {
-    const dirty = isDirty(
-      createDraftSnapshot({
-        text: this.data.text,
-        imageCount: this.data.imageCount,
-        tagCount: this.data.tags.length,
-        activityId: this.data.activityId,
-      })
-    );
-    if (dirty && !this.published) {
-      wx.enableAlertBeforeUnload({ message: COPY.leaveConfirm });
-      return;
-    }
-    wx.disableAlertBeforeUnload();
+  /** 离开判据用的状态快照，浮层与系统拦截共用。 */
+  leaveState() {
+    return { text: this.data.text, imageCount: this.data.imageCount, tagCount: this.data.tags.length, activityId: this.data.activityId, published: this.published, submitting: this.data.publishing };
   },
 
   onTextChange(e: WechatMiniprogram.CustomEvent<{ value: string }>) {
@@ -158,105 +70,53 @@ Page({
     this.refreshGate();
   },
 
-  /** 选图：wx.chooseMedia 仅图片、压缩态，名额按剩余位置给；队列二次校验上限与体积。 */
+  /** 提示既弹 toast 也留在页头，避免一闪而过。 */
+  warn(message: string) {
+    this.setData({ notice: message });
+    wx.showToast({ title: message, icon: 'none', duration: 2000 });
+  },
+
+  /** 选图：满 9 张直接提示，否则按剩余名额向相册要图。 */
   onChooseImages() {
     const queue = this.queue;
-    if (!queue) {
-      return;
-    }
+    if (!queue) return;
     const room = MAX_IMAGES - queue.count;
-    if (room <= 0) {
-      this.setData({ notice: COPY.imageLimit });
-      this.showToast(COPY.imageLimit);
-      return;
-    }
+    if (room <= 0) return this.warn(COPY.imageLimit);
     const demo = readDemoFlags();
-    if (demo.fakePick) {
-      // 模拟器没有相册，取证开关打开时用本地图片代替 wx.chooseMedia 的返回。
-      pickDemoMedia(room, demo.overshoot, demo.pickCount).then((paths) => this.acceptPaths(paths));
-      return;
-    }
+    if (demo.fakePick) return pickDemoMedia(room, demo.overshoot, demo.pickCount).then((paths) => this.acceptPaths(paths));
     // wx.chooseMedia 的签名比队列需要的最小接口更宽，这里按注入端口收窄一次。
-    const chooser = wx as unknown as ChooseMediaLike;
-    pickImages(chooser, queue.count).then((outcome) => {
-      if (outcome.blocked) {
-        this.setData({ notice: outcome.message });
-        this.showToast(outcome.message);
-        return;
-      }
-      this.acceptPaths(outcome.paths);
+    pickImages(wx as unknown as ChooseMediaLike, queue.count).then((outcome) => {
+      if (outcome.blocked) this.warn(outcome.message);
+      else this.acceptPaths(outcome.paths);
     });
   },
 
   /** 选图结果统一入口：先过队列（上限、体积、压缩），再串行上传。 */
   acceptPaths(paths: string[]) {
     const queue = this.queue;
-    if (!queue || paths.length === 0) {
-      return;
-    }
-    // addFiles 内部逐张上传，全部返回后再统计失败数，避免重复上传同一张。
-    queue.addFiles(paths).then((added) => {
-      if (added.message) {
-        // 上限与体积的提示既弹 toast，也留在页面上，避免提示一闪而过。
-        this.setData({ notice: added.message });
-        this.showToast(added.message);
-      } else {
-        this.setData({ notice: '' });
-      }
-      this.notifyUploadEnd(added.addedIds);
-    });
-  },
-
-  notifyUploadEnd(ids: string[]) {
-    const queue = this.queue;
-    if (!queue) {
-      return;
-    }
-    const failed = ids.filter((id) => {
-      const item = queue.find(id);
-      return item ? item.status === 'failed' : false;
-    });
-    if (failed.length > 0) {
-      this.showToast(COPY.uploadFailed);
-    }
+    if (!queue || paths.length === 0) return;
+    queue.addFiles(paths).then((added) => { if (added.message) this.warn(added.message) });
   },
 
   onRetry(e: WechatMiniprogram.BaseEvent) {
-    if (this.queue) {
-      this.queue.retry(e.currentTarget.dataset.id as string);
-    }
+    if (!this.queue) return;
+    this.queue.retry(e.currentTarget.dataset.id as string).then(() => this.checkRetryNotice());
   },
+
+  /** 适配层把失败原因写在 notice 上，页面只负责显示。 */
+  checkRetryNotice() { const notice = this.queue ? this.queue.notice : ''; if (notice) this.warn(notice) },
 
   onRemoveImage(e: WechatMiniprogram.BaseEvent) {
-    if (this.queue) {
-      this.queue.remove(e.currentTarget.dataset.id as string);
-      this.setData({ notice: '' });
-    }
+    if (this.queue) { this.queue.remove(e.currentTarget.dataset.id as string); this.setData({ notice: '' }); }
   },
 
-  onMoveLeft(e: WechatMiniprogram.BaseEvent) {
-    if (this.queue) {
-      this.queue.moveLeft(e.currentTarget.dataset.id as string);
-    }
-  },
-
-  onMoveRight(e: WechatMiniprogram.BaseEvent) {
-    if (this.queue) {
-      this.queue.moveRight(e.currentTarget.dataset.id as string);
-    }
-  },
+  onMoveLeft(e: WechatMiniprogram.BaseEvent) { if (this.queue) this.queue.moveLeft(e.currentTarget.dataset.id as string) },
+  onMoveRight(e: WechatMiniprogram.BaseEvent) { if (this.queue) this.queue.moveRight(e.currentTarget.dataset.id as string) },
 
   onToggleTag(e: WechatMiniprogram.BaseEvent) {
-    const value = e.currentTarget.dataset.value as string;
-    const result = toggleTag(this.data.tags, value);
-    if (!result.changed) {
-      this.showToast(result.error);
-      return;
-    }
-    this.setData({
-      tags: result.tags,
-      tagOptions: TAG_OPTIONS.map((item) => ({ ...item, selected: result.tags.indexOf(item.value) >= 0 })),
-    });
+    const result = toggleTag(this.data.tags, e.currentTarget.dataset.value as string);
+    if (!result.changed) return this.warn(result.error);
+    this.setData({ tags: result.tags, tagOptions: TAG_OPTIONS.map((it) => ({ ...it, selected: result.tags.indexOf(it.value) >= 0 })) });
     this.refreshGate();
   },
 
@@ -265,62 +125,38 @@ Page({
     this.setData({ activityId: this.data.activityId === id ? '' : id });
   },
 
-  showToast(text: string) {
-    wx.showToast({ title: text, icon: 'none', duration: 2000 });
-  },
-
-  /** 发布：门禁不过不发；成功按 published / pending_review 分流，失败按错误码映射文案位置。 */
+  /** 发布：门禁与结果分流都在 controller，页面只按 to 决定渲染到哪一块。 */
   async onPublish() {
     const queue = this.queue;
-    if (!queue) {
-      return;
-    }
+    if (!queue) return;
     const items = queue.list();
-    const gate = evaluateGate({
-      text: this.data.text,
-      items,
-      tagCount: this.data.tags.length,
-      publishing: false,
-    });
-    if (!gate.enabled) {
-      if (gate.reasons.indexOf('text_invalid') >= 0) {
-        this.setData({ inlineError: this.data.text.length === 0 ? COPY.textRequired : COPY.textTooLong });
-      } else if (gate.reasons.indexOf('images_pending') >= 0) {
-        this.showToast('请等待图片上传完成');
-      }
-      return;
-    }
-
+    const gate = canPublish({ text: this.data.text, items, tagCount: this.data.tags.length, publishing: false });
+    if (!gate.enabled) return this.warn(gate.hint);
     this.setData({ publishing: true, inlineError: '', notice: '' });
     this.refreshGate();
     try {
-      const result = await submitPost({
-        content: this.data.text,
-        images: items.map((item) => item.path),
-        tags: this.data.tags,
-        activityId: this.data.activityId,
-      });
-      const success = readPublishSuccess(result);
+      const result = await submitPost({ content: this.data.text, images: items.map((it) => it.path), tags: this.data.tags, activityId: this.data.activityId });
+      const decision = onPublishResult({ ok: true, status: result.status });
       this.markPublished();
-      if (success.status === 'pending_review') {
+      this.askSubscribe();
+      if (decision.to === 'pending') {
         // 待审核：留在编辑页，页头常驻提示，toast 只是即时反馈。
-        this.setData({ notice: success.pendingNotice });
-        this.showToast(success.pendingNotice);
-        this.askSubscribe();
+        this.setData({ notice: decision.message });
+        wx.showToast({ title: decision.message, icon: 'none', duration: 2000 });
         return;
       }
-      this.publishToFeed(success.postId);
-      this.askSubscribe();
+      this.publishToFeed(result.id || '');
       wx.navigateBack({ delta: 1 });
     } catch (err) {
-      const state = mapPublishError(toFault(err));
-      if (state.placement === 'inline') {
-        this.setData({ inlineError: state.message, notice: '' });
+      const fault = toFault(err);
+      const decision = onPublishResult({ ok: false, statusCode: fault.statusCode, code: fault.code, message: fault.message });
+      if (decision.to === 'inline') {
+        this.setData({ inlineError: decision.message, notice: '' });
         wx.pageScrollTo({ scrollTop: 0, duration: 200 });
-      } else if (state.placement === 'toast') {
+      } else {
         // toast 会消失，同时在页头留一条提示条，用户回看也还能看到失败原因。
-        this.setData({ inlineError: '', notice: state.message });
-        this.showToast(state.message);
+        this.setData({ inlineError: '', notice: decision.message });
+        wx.showToast({ title: decision.message, icon: 'none', duration: 2000 });
       }
     } finally {
       this.setData({ publishing: false });
@@ -338,54 +174,26 @@ Page({
   publishToFeed(postId: string) {
     const app = getApp<IAppOption>();
     const post = {
-      id: postId,
-      content: this.data.text,
-      images: this.data.images.map((item) => item.path),
-      tags: this.data.tags.map((value) => {
-        const found = TAG_OPTIONS.find((item) => item.value === value);
-        return found ? found.label : value;
-      }),
-      createdAt: formatNow(),
-      pinned: true,
+      id: postId, content: this.data.text, images: this.data.images.map((it) => it.path),
+      tags: this.data.tags.map((v) => (TAG_OPTIONS.find((it) => it.value === v) || { label: v }).label),
+      createdAt: now(), pinned: true,
     };
-    const rest = (app.globalData.feed || [])
-      .filter((item) => item.id !== postId)
-      .map((item) => ({ ...item, pinned: false }));
+    const rest = (app.globalData.feed || []).filter((it) => it.id !== postId).map((it) => ({ ...it, pinned: false }));
     app.globalData.feed = [post].concat(rest);
   },
 
   /** 订阅消息授权：审核结果通知由另单实现，这里只留调用点。 */
-  askSubscribe() {
-    requestReviewSubscribe().catch(() => false);
-  },
+  askSubscribe() { requestReviewSubscribe().catch(() => false) },
 
   onBack() {
-    const decision = shouldConfirmLeave({
-      draft: createDraftSnapshot({
-        text: this.data.text,
-        imageCount: this.data.imageCount,
-        tagCount: this.data.tags.length,
-        activityId: this.data.activityId,
-      }),
-      published: this.published,
-      submitting: this.data.publishing,
-    });
-    if (!decision.confirm) {
-      wx.navigateBack({ delta: 1 });
-      return;
-    }
-    // 用页面内浮层而不是 wx.showModal：样式与"放弃编辑？"文案完全可控，
-    // 也能在开发者工具里被自动化点掉，方便录制离开确认的完整流程。
+    if (!onLeaveRequest(this.leaveState()).confirm) return wx.navigateBack({ delta: 1 });
+    // 用页面内浮层而不是 wx.showModal：样式与文案可控，也能被自动化点掉，方便录制流程。
     this.setData({ showLeaveConfirm: true });
   },
 
   /** 浮层本身吞掉点击，避免点到卡片就关掉弹窗。 */
   noop() {},
-
-  onLeaveCancel() {
-    this.setData({ showLeaveConfirm: false });
-  },
-
+  onLeaveCancel() { this.setData({ showLeaveConfirm: false }) },
   onLeaveConfirm() {
     this.setData({ showLeaveConfirm: false });
     this.published = true;
@@ -393,19 +201,3 @@ Page({
     wx.navigateBack({ delta: 1 });
   },
 });
-
-function gateHintOf(reasons: string[], failedCount: number): string {
-  if (reasons.indexOf('images_uploading') >= 0 || reasons.indexOf('images_pending') >= 0) {
-    if (reasons.indexOf('images_uploading') < 0 && failedCount > 0) {
-      return '有图片上传失败，请重试或删除';
-    }
-    return '图片上传中，全部完成后才可发布';
-  }
-  if (reasons.indexOf('text_invalid') >= 0) {
-    return '请填写 1-1000 字的内容';
-  }
-  if (reasons.indexOf('publishing') >= 0) {
-    return '正在发布…';
-  }
-  return '可以发布';
-}
