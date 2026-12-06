@@ -17,7 +17,7 @@
 | `miniprogram/core/leave-guard.ts` | 未发布内容离开确认 |
 | `miniprogram/core/text.ts`、`tags.ts`、`activity.ts` | 字数、标签上限、已签到活动过滤 |
 | `miniprogram/services/` | mock 接口、上传依赖注入、演示开关 |
-| `tests/` | vitest 用例（7 个文件 41 例） |
+| `tests/` | vitest 用例（7 个文件 42 例） |
 | `docs/screenshots/` | 开发者工具模拟器取证截图与录屏 |
 | `docs/checks/` | typecheck 与测试的原始日志 |
 
@@ -45,7 +45,7 @@ $ npm run typecheck
 
 $ npm test
  Test Files  7 passed (7)
-      Tests  41 passed (41)
+      Tests  42 passed (42)
 ```
 
 ## 用微信开发者工具打开
@@ -78,7 +78,7 @@ $ npm test
 - 标签最多 3 个，第 4 个被拒并提示。
 - 关联活动来自「我报名且已签到」的活动列表。
 - `published` 回信息流并把新动态置顶；`pending_review` 提示「已提交，审核通过后展示」；
-  `422 CONTACT_NOT_ALLOWED` 在文本框下方出红字；`429` 提示「今天发布次数已达上限」。
+  `422 CONTACT_NOT_ALLOWED` 在文本框下方出红字，其它 422/400 校验原因按后端 `message` 出红字、不会被误当成联系方式；`429` 提示「今天发布次数已达上限」。
 - 有未发布内容时点返回，弹出页内确认浮层「放弃编辑？」。
 - 发布成功后调用订阅消息授权（预留调用点，审核结果通知由另一张单实现）。
 
@@ -90,7 +90,7 @@ $ npm test
 | --- | --- |
 | `ac1-image-limit-10th.jpg` | 已满 9 张后再点选图，页头提示上限 |
 | `ac2-uploading-gate.jpg` | 图片上传中，发布按钮禁用并给出原因 |
-| `ac3-422-contact.jpg` | 422 联系方式拦截，文本框下方红字 |
+| `ac3-422-contact.jpg` | 422 CONTACT_NOT_ALLOWED，文本框下方红字 |
 | `ac3-429-ratelimit.jpg` | 429 次数上限提示 |
 | `ac4-leave-confirm.jpg` / `ac4-leave-confirm.mp4` | 未发布内容点返回的确认浮层与整段录屏 |
 | `ac5-upload-failed.jpg` / `ac5-retry-success.jpg` | 三张上传失败 → 单张重试后变「已上传」 |

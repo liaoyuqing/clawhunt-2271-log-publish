@@ -29,10 +29,19 @@ const CONTACT_CODE = 'CONTACT_NOT_ALLOWED';
 export function mapPublishError(fault: ApiFault): PublishErrorState {
   const code = fault.code ?? '';
   const status = fault.statusCode ?? 0;
-  if (code === CONTACT_CODE || status === 422) {
+  if (code === CONTACT_CODE) {
     return {
       kind: 'contact',
       message: COPY.contactNotAllowed,
+      placement: 'inline',
+      retryable: true,
+    };
+  }
+  // 422/400 只说明「校验没过」，具体原因看 code；只有 CONTACT_NOT_ALLOWED 才提示联系方式。
+  if (status === 422 || status === 400) {
+    return {
+      kind: 'validation',
+      message: fault.message && fault.message.length > 0 ? fault.message : '内容不符合要求',
       placement: 'inline',
       retryable: true,
     };
@@ -58,14 +67,6 @@ export function mapPublishError(fault: ApiFault): PublishErrorState {
       kind: 'network',
       message: '网络连接失败，请检查网络后重试',
       placement: 'toast',
-      retryable: true,
-    };
-  }
-  if (status === 400) {
-    return {
-      kind: 'validation',
-      message: fault.message && fault.message.length > 0 ? fault.message : '内容不符合要求',
-      placement: 'inline',
       retryable: true,
     };
   }

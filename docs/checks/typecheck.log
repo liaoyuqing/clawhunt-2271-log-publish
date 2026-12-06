@@ -1,4 +1,4 @@
-# tsc -p tsconfig.json --noEmit
+﻿# tsc -p tsconfig.json --noEmit
 # node v26.13.1 / typescript 5.9.3
 
 (no diagnostics)

@@ -9,6 +9,18 @@ describe('错误映射（AC3）', () => {
     expect(state.message).toBe('内容包含联系方式，请修改后重试');
   });
 
+  it('422 但 code 不是 CONTACT_NOT_ALLOWED 时按校验错误处理，不提示联系方式', () => {
+    const state = mapPublishError({ statusCode: 422, code: 'TAG_LIMIT_EXCEEDED', message: '标签最多选 3 个' });
+    expect(state.kind).toBe('validation');
+    expect(state.placement).toBe('inline');
+    expect(state.message).toBe('标签最多选 3 个');
+    expect(state.message).not.toContain('联系方式');
+
+    const bare = mapPublishError({ statusCode: 422 });
+    expect(bare.kind).toBe('validation');
+    expect(bare.message).toBe('内容不符合要求');
+  });
+
   it('429 走 toast 且提示今天次数已达上限', () => {
     const state = mapPublishError({ statusCode: 429 });
     expect(state.kind).toBe('rate_limited');

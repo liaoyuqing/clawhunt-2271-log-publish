@@ -228,7 +228,9 @@ export class UploadQueue {
     if (!item) {
       return false;
     }
-    this.patch(id, { status: 'uploading', progress: 0, attempts: item.attempts + 1, error: '' });
+    // 本次尝试的序号只在这里算一次，三处状态更新共用，避免被读成「一次失败加两次」。
+    const nextAttempt = item.attempts + 1;
+    this.patch(id, { status: 'uploading', progress: 0, attempts: nextAttempt, error: '' });
     try {
       const token = await this.token();
       const outcome = await this.deps.upload({
@@ -239,11 +241,11 @@ export class UploadQueue {
           this.patch(id, { progress: safe });
         },
       });
-      this.patch(id, { status: 'done', progress: 100, error: '', attempts: item.attempts + 1 });
+      this.patch(id, { status: 'done', progress: 100, error: '', attempts: nextAttempt });
       return true;
     } catch (err) {
       const message = err instanceof Error && err.message ? err.message : COPY.uploadFailed;
-      this.patch(id, { status: 'failed', error: message, attempts: item.attempts + 1 });
+      this.patch(id, { status: 'failed', error: message, attempts: nextAttempt });
       return false;
     }
   }
