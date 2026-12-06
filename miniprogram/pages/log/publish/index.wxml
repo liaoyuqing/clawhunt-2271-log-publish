@@ -34,7 +34,7 @@
       </view>
       <view class="grid" id="image-grid">
         <view wx:for="{{images}}" wx:key="id" class="cell" id="cell-{{item.id}}">
-          <image class="thumb" src="{{item.localPath}}" mode="aspectFill" />
+          <image class="thumb" src="{{item.path}}" mode="aspectFill" />
           <view wx:if="{{item.status === 'uploading'}}" class="mask">
             <view class="progress">
               <view class="progress-bar" style="width:{{item.progress}}%"></view>

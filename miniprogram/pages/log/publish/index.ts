@@ -1,5 +1,6 @@
 import { UploadQueue } from '../../../core/upload-queue';
-import type { QueueSnapshot } from '../../../core/upload-queue';
+import type { Item } from '../../../core/queue-core';
+import { tally } from '../../../core/queue-core';
 import { clampText } from '../../../core/text';
 import { TAG_OPTIONS, toggleTag } from '../../../core/tags';
 import type { TagOption } from '../../../core/tags';
@@ -40,17 +41,18 @@ function formatNow(): string {
   );
 }
 
-function summaryOf(snapshot: QueueSnapshot): string {
-  if (snapshot.items.length === 0) {
+function summaryOf(items: Item[]): string {
+  const state = tally(items);
+  if (items.length === 0) {
     return '最多 9 张，单张不超过 5MB';
   }
-  if (snapshot.failedCount > 0) {
-    return '有 ' + snapshot.failedCount + ' 张上传失败，点击图片可单独重试';
+  if (state.failedCount > 0) {
+    return '有 ' + state.failedCount + ' 张上传失败，点击图片可单独重试';
   }
-  if (snapshot.uploadingCount > 0) {
-    return '正在上传，完成 ' + (snapshot.items.length - snapshot.uploadingCount) + '/' + snapshot.items.length;
+  if (state.uploadingCount > 0) {
+    return '正在上传，完成 ' + (items.length - state.uploadingCount) + '/' + items.length;
   }
-  return '全部 ' + snapshot.items.length + ' 张已上传完成';
+  return '全部 ' + items.length + ' 张已上传完成';
 }
 
 Page({
@@ -58,7 +60,7 @@ Page({
     text: '',
     charCount: 0,
     placeholder: COPY.placeholder,
-    images: [] as QueueSnapshot['items'],
+    images: [] as Item[],
     imageCount: 0,
     summaryText: '最多 9 张，单张不超过 5MB',
     allUploaded: false,
@@ -80,15 +82,15 @@ Page({
   },
 
   queue: null as UploadQueue | null,
-  unsubscribe: null as (() => void) | null,
   published: false,
 
   onLoad() {
     const info = wx.getWindowInfo();
     this.setData({ statusBarHeight: info.statusBarHeight || 20 });
     const queue = new UploadQueue(createQueueDeps());
+    // 队列变化直接推给页面，页面只负责重算展示与门禁。
+    queue.onChange = (items) => this.applySnapshot(items);
     this.queue = queue;
-    this.unsubscribe = queue.subscribe((snapshot) => this.applySnapshot(snapshot));
     const scenario = readScenario();
     this.setData({ scenario, scenarioLabel: SCENARIO_LABEL[scenario] });
     fetchActivities()
@@ -97,37 +99,35 @@ Page({
   },
 
   onUnload() {
-    if (this.unsubscribe) {
-      this.unsubscribe();
-      this.unsubscribe = null;
+    if (this.queue) {
+      this.queue.onChange = null;
     }
   },
 
-  /** 队列快照是唯一真相源：图片列表、上传状态与发布门禁都从这里重算。 */
-  applySnapshot(snapshot: QueueSnapshot) {
+  /** 队列列表是唯一真相源：图片、上传状态与发布门禁都从这里重算。 */
+  applySnapshot(items: Item[]) {
+    const state = tally(items);
     const gate = evaluateGate({
       text: this.data.text,
-      imageCount: snapshot.items.length,
-      uploadingCount: snapshot.uploadingCount,
-      allUploaded: snapshot.allUploaded,
+      items,
       tagCount: this.data.tags.length,
       publishing: this.data.publishing,
     });
     this.setData({
-      images: snapshot.items,
-      imageCount: snapshot.items.length,
-      summaryText: summaryOf(snapshot),
-      allUploaded: snapshot.allUploaded,
-      uploadingCount: snapshot.uploadingCount,
-      failedCount: snapshot.failedCount,
+      images: items,
+      imageCount: items.length,
+      summaryText: summaryOf(items),
+      allUploaded: state.allUploaded,
+      uploadingCount: state.uploadingCount,
+      failedCount: state.failedCount,
       canPublish: gate.enabled,
-      gateHint: gate.enabled ? '可以发布' : gateHintOf(gate.reasons, snapshot.failedCount),
+      gateHint: gate.enabled ? '可以发布' : gateHintOf(gate.reasons, state.failedCount),
     });
   },
 
   refreshGate() {
     if (this.queue) {
-      this.applySnapshot(this.queue.snapshot());
+      this.applySnapshot(this.queue.list());
     }
     this.syncUnloadGuard();
   },
@@ -194,6 +194,7 @@ Page({
     if (!queue || paths.length === 0) {
       return;
     }
+    // addFiles 内部逐张上传，全部返回后再统计失败数，避免重复上传同一张。
     queue.addFiles(paths).then((added) => {
       if (added.message) {
         // 上限与体积的提示既弹 toast，也留在页面上，避免提示一闪而过。
@@ -202,10 +203,7 @@ Page({
       } else {
         this.setData({ notice: '' });
       }
-      if (added.addedIds.length === 0) {
-        return;
-      }
-      queue.uploadAll(added.addedIds).then(() => this.notifyUploadEnd(added.addedIds));
+      this.notifyUploadEnd(added.addedIds);
     });
   },
 
@@ -277,12 +275,10 @@ Page({
     if (!queue) {
       return;
     }
-    const snapshot = queue.snapshot();
+    const items = queue.list();
     const gate = evaluateGate({
       text: this.data.text,
-      imageCount: snapshot.items.length,
-      uploadingCount: snapshot.uploadingCount,
-      allUploaded: snapshot.allUploaded,
+      items,
       tagCount: this.data.tags.length,
       publishing: false,
     });
@@ -300,7 +296,7 @@ Page({
     try {
       const result = await submitPost({
         content: this.data.text,
-        images: snapshot.items.map((item) => item.localPath),
+        images: items.map((item) => item.path),
         tags: this.data.tags,
         activityId: this.data.activityId,
       });
@@ -344,7 +340,7 @@ Page({
     const post = {
       id: postId,
       content: this.data.text,
-      images: this.data.images.map((item) => item.localPath),
+      images: this.data.images.map((item) => item.path),
       tags: this.data.tags.map((value) => {
         const found = TAG_OPTIONS.find((item) => item.value === value);
         return found ? found.label : value;

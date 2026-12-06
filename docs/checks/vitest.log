@@ -1,13 +1,13 @@
-﻿# npx vitest run
- ✓ tests/picker.test.ts (6 tests) 11ms
- ✓ tests/error-map.test.ts (5 tests) 7ms
- ✓ tests/text-tags.test.ts (6 tests) 8ms
- ✓ tests/gate.test.ts (8 tests) 12ms
- ✓ tests/activity.test.ts (3 tests) 7ms
- ✓ tests/upload-queue.test.ts (10 tests) 184ms
- ✓ tests/leave-guard.test.ts (4 tests) 6ms
+# npx vitest run
+
+ ✓ tests/activity.test.ts (3 tests)
+ ✓ tests/error-map.test.ts (5 tests)
+ ✓ tests/leave-guard.test.ts (4 tests)
+ ✓ tests/picker.test.ts (6 tests)
+ ✓ tests/queue-core.test.ts (13 tests)
+ ✓ tests/text-tags.test.ts (6 tests)
+ ✓ tests/upload-queue.test.ts (4 tests)
+
  Test Files  7 passed (7)
-      Tests  42 passed (42)
-   Start at  02:10:17
-   Duration  2.11s (tests 40%, import 31%, transform 18%, worker 10%)
+      Tests  41 passed (41)
 # exit code: 0

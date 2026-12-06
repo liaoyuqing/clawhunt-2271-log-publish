@@ -1,4 +1,5 @@
-import type { QueueDeps, UploadContext, UploadOutcome, UploadToken } from '../../miniprogram/core/upload-queue';
+import type { QueueDeps, UploadContext, UploadToken } from '../../miniprogram/core/queue-ports';
+import { MAX_IMAGE_BYTES } from '../../miniprogram/core/constants';
 
 export interface FakeFsEntry {
   path: string;
@@ -27,8 +28,8 @@ export interface DepsOptions {
 }
 
 /**
- * 测试用的 wx 替身端口：完全脱离小程序运行时，只实现队列声明的五个能力。
- * compress 会把路径改写成 <path>.min，并登记压缩后的体积。
+ * 测试用的端口替身：脱离小程序运行时，只实现队列声明的三个能力。
+ * prepare 会按 5MB 阈值决定是否走压缩，压缩后的路径登记为 <path>.min。
  */
 export function makeDeps(options: DepsOptions): { deps: QueueDeps; logs: UploadLog[]; tokenCalls: () => number } {
   const files = new Map(options.files.map((f) => [f.path, f.size]));
@@ -36,34 +37,36 @@ export function makeDeps(options: DepsOptions): { deps: QueueDeps; logs: UploadL
   const remainingFails: Record<string, number> = { ...(options.failTimes ?? {}) };
   const logs: UploadLog[] = [];
   let tokens = 0;
-  let clock = 0;
 
   const deps: QueueDeps = {
-    now: () => {
-      clock += 1;
-      return 1700000000000 + clock;
-    },
-    stat: async (filePath: string) => {
-      const size = files.get(filePath);
-      if (size === undefined) {
-        throw new Error('no such file: ' + filePath);
+    prepare: async (paths: string[]) => {
+      const ready: { path: string; size: number }[] = [];
+      let oversize = false;
+      for (const path of paths) {
+        const size = files.get(path);
+        if (size === undefined) {
+          throw new Error('no such file: ' + path);
+        }
+        if (size <= MAX_IMAGE_BYTES) {
+          ready.push({ path, size });
+          continue;
+        }
+        const next = path + '.min';
+        const after = compressed[path] ?? Math.floor(size / 2);
+        files.set(next, after);
+        if (after > MAX_IMAGE_BYTES) {
+          oversize = true;
+          continue;
+        }
+        ready.push({ path: next, size: after });
       }
-      return size;
-    },
-    compress: async (filePath: string, quality: number) => {
-      if (quality <= 0 || quality > 100) {
-        throw new Error('bad quality');
-      }
-      const next = filePath + '.min';
-      const source = files.get(filePath) ?? 0;
-      files.set(next, compressed[filePath] ?? Math.floor(source / 2));
-      return next;
+      return { ready, oversize };
     },
     requestToken: async () => {
       tokens += 1;
       return TOKEN;
     },
-    upload: async (ctx: UploadContext): Promise<UploadOutcome> => {
+    upload: async (ctx: UploadContext) => {
       const log: UploadLog = { filePath: ctx.filePath, progress: [], ok: true };
       logs.push(log);
       ctx.onProgress(20);

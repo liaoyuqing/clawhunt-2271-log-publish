@@ -53,6 +53,9 @@ export async function fetchUploadToken(): Promise<UploadToken> {
   return unwrap<UploadToken>(await request('/api/mini/posts/upload-token', { method: 'POST' }));
 }
 
+// mock 模式的自增序号：只为让列表里两条动态的 id 不同，不承担唯一性保证。
+let mockSeq = 0;
+
 /** 发布：mock 模式按本地场景开关返回，真实模式走 POST /api/mini/posts。 */
 export async function submitPost(payload: PublishPayload): Promise<PublishResult> {
   if (MOCK_MODE) {
@@ -64,7 +67,7 @@ export async function submitPost(payload: PublishPayload): Promise<PublishResult
     if (scenario === 'rate_limit') {
       throw new ApiError({ statusCode: 429, code: 'RATE_LIMITED', message: 'too many requests' });
     }
-    return { id: 'post-' + Date.now().toString(36), status: scenario };
+    return { id: 'post-' + (++mockSeq).toString(36), status: scenario };
   }
   return unwrap<PublishResult>(await request('/api/mini/posts', { method: 'POST', data: payload }));
 }

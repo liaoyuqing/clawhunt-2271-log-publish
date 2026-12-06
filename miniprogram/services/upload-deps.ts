@@ -1,11 +1,66 @@
 import { COMPRESS_QUALITY, MAX_IMAGE_BYTES } from '../core/constants';
-import type { QueueDeps, UploadContext, UploadOutcome } from '../core/upload-queue';
+import type { QueueDeps, UploadContext } from '../core/queue-ports';
 import { fetchUploadToken } from './publish-api';
 import { MOCK_MODE, UPLOAD_FILE_FIELD } from './config';
 import { readDemoFlags } from './demo';
 
 function compressedPathOf(path: string): string {
   return path + '.compressed.jpg';
+}
+
+function statOf(filePath: string): Promise<number> {
+  return new Promise<number>((resolve) => {
+    wx.getFileSystemManager().stat({
+      path: filePath,
+      success: (res) => {
+        const stats = res.stats as unknown as { size?: number };
+        resolve(typeof stats.size === 'number' ? stats.size : 0);
+      },
+      // stat 失败（临时文件已被回收）按 0 处理，体积校验交给压缩分支，不打断整批选图。
+      fail: () => resolve(0),
+    });
+  });
+}
+
+function compressOf(filePath: string, quality: number): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    if (MOCK_MODE) {
+      // mock 模式不真的解码图片，按固定质量标记并返回一个稳定的派生路径。
+      resolve(compressedPathOf(filePath));
+      return;
+    }
+    wx.compressImage({
+      src: filePath,
+      quality,
+      success: (res) => resolve(res.tempFilePath),
+      fail: () => reject(new Error('compress failed')),
+    });
+  });
+}
+
+/** 选图先量体积，超 5MB 的压一次再量，压完还超限的记下来由页面提示。 */
+async function prepareOf(paths: string[]): Promise<{ ready: { path: string; size: number }[]; oversize: boolean }> {
+  const ready: { path: string; size: number }[] = [];
+  let oversize = false;
+  for (const raw of paths) {
+    let path = raw;
+    let size = await statOf(raw);
+    if (size > MAX_IMAGE_BYTES) {
+      try {
+        path = await compressOf(raw, COMPRESS_QUALITY);
+        size = await statOf(path);
+      } catch (err) {
+        oversize = true;
+        continue;
+      }
+      if (size > MAX_IMAGE_BYTES) {
+        oversize = true;
+        continue;
+      }
+    }
+    ready.push({ path, size });
+  }
+  return { ready, oversize };
 }
 
 /**
@@ -19,32 +74,7 @@ export function createQueueDeps(options?: { failOnce?: boolean; slowMs?: number 
   const slowMs = options && typeof options.slowMs === 'number' ? options.slowMs : flags.slowMs;
 
   return {
-    stat: (filePath) =>
-      new Promise<number>((resolve) => {
-        wx.getFileSystemManager().stat({
-          path: filePath,
-          success: (res) => {
-            const stats = res.stats as unknown as { size?: number };
-            resolve(typeof stats.size === 'number' ? stats.size : 0);
-          },
-          // stat 失败（临时文件已被回收）按 0 处理，体积校验交给压缩分支，不打断整批选图。
-          fail: () => resolve(0),
-        });
-      }),
-    compress: (filePath, quality) =>
-      new Promise<string>((resolve, reject) => {
-        if (MOCK_MODE) {
-          // mock 模式不真的解码图片，按固定质量标记并返回一个稳定的派生路径。
-          resolve(compressedPathOf(filePath));
-          return;
-        }
-        wx.compressImage({
-          src: filePath,
-          quality,
-          success: (res) => resolve(res.tempFilePath),
-          fail: () => reject(new Error('compress failed')),
-        });
-      }),
+    prepare: prepareOf,
     requestToken: fetchUploadToken,
     upload: (ctx: UploadContext) => uploadOnce(ctx, { failedOnce, shouldFailOnce, slowMs }),
   };
@@ -56,11 +86,11 @@ interface UploadHooks {
   slowMs: number;
 }
 
-function uploadOnce(ctx: UploadContext, hooks: UploadHooks): Promise<UploadOutcome> {
+function uploadOnce(ctx: UploadContext, hooks: UploadHooks): Promise<{ key: string }> {
   if (MOCK_MODE) {
     return mockUpload(ctx, hooks);
   }
-  return new Promise<UploadOutcome>((resolve, reject) => {
+  return new Promise<{ key: string }>((resolve, reject) => {
     const task = wx.uploadFile({
       url: ctx.token.uploadUrl,
       filePath: ctx.filePath,
@@ -83,11 +113,11 @@ function uploadOnce(ctx: UploadContext, hooks: UploadHooks): Promise<UploadOutco
 }
 
 /** mock 直传：按 4 段推进进度，可选地让某个文件的首轮失败一次。 */
-function mockUpload(ctx: UploadContext, hooks: UploadHooks): Promise<UploadOutcome> {
+function mockUpload(ctx: UploadContext, hooks: UploadHooks): Promise<{ key: string }> {
   const failThisTime = hooks.shouldFailOnce && hooks.failedOnce[ctx.filePath] !== true;
   const steps = [18, 42, 71, 100];
   const gap = 90 + hooks.slowMs;
-  return new Promise<UploadOutcome>((resolve, reject) => {
+  return new Promise<{ key: string }>((resolve, reject) => {
     let index = 0;
     const tick = () => {
       if (index >= steps.length) {

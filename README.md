@@ -10,20 +10,22 @@
 | --- | --- |
 | `miniprogram/pages/log/publish/` | 发布页（wxml/wxss/ts/json），只做事件注入与渲染 |
 | `miniprogram/pages/feed/` | 信息流页，发布成功后新动态置顶 |
-| `miniprogram/core/upload-queue.ts` | 上传队列：限额、压缩、进度、重试、删除、左右移、allUploaded |
+| `miniprogram/core/queue-core.ts` | 队列纯逻辑（不引用 wx）：入队限额、进度、排序、发布门禁、`tally` |
+| `miniprogram/core/upload-queue.ts` | 适配层：串压缩结果、上传凭证、`wx.uploadFile`、单张重试与变更通知 |
+| `miniprogram/core/queue-ports.ts` | 适配层端口类型，测试注入替身用 |
 | `miniprogram/core/picker.ts` | 选图名额与 `wx.chooseMedia` 调用参数 |
-| `miniprogram/core/gate.ts` | 发布按钮门禁 |
+| `miniprogram/core/gate.ts` | 门禁的对外出口，转出 `queue-core` 的 `evaluateGate` |
 | `miniprogram/core/error-map.ts` | 422 / 429 / 网络 / 5xx → 文案与位置 |
 | `miniprogram/core/leave-guard.ts` | 未发布内容离开确认 |
 | `miniprogram/core/text.ts`、`tags.ts`、`activity.ts` | 字数、标签上限、已签到活动过滤 |
 | `miniprogram/services/` | mock 接口、上传依赖注入、演示开关 |
-| `tests/` | vitest 用例（7 个文件 42 例） |
+| `tests/` | vitest 用例（7 个文件 41 例） |
 | `docs/screenshots/` | 开发者工具模拟器取证截图与录屏 |
 | `docs/checks/` | typecheck 与测试的原始日志 |
 
 ## 环境
 
-- Node.js 20 以上（本机验证用 22）
+- Node.js 20 以上（本机验证用 26.13.1）
 - 微信开发者工具（稳定版，基础库 3.18.x）
 
 ## 安装与验证
@@ -45,7 +47,7 @@ $ npm run typecheck
 
 $ npm test
  Test Files  7 passed (7)
-      Tests  42 passed (42)
+      Tests  41 passed (41)
 ```
 
 ## 用微信开发者工具打开
@@ -71,6 +73,7 @@ $ npm test
 
 - 正文 1–1000 字，按 Unicode 码点计数（emoji 算 1 个字），超限当场截断并回写。
 - 图片最多 9 张：已满时不再调起相册，直接提示「最多只能上传 9 张图片」。
+- 队列 id 用「盐 + 单调计数」生成，只作渲染与去重用途，不承担唯一性或权限语义。
 - 单张超过 5MB 先 `wx.compressImage`；压缩后仍超 5MB 就提示并跳过该张。
 - 每张显示进度，失败可点该张单独重试，支持删除与左移/右移；只有全部图片到位（重试成功或删掉失败图）才允许发布。
 - 上传链路：`POST /api/mini/posts/upload-token` 拿凭证 → `wx.uploadFile` 直传对象存储。
@@ -93,6 +96,7 @@ $ npm test
 | `ac3-422-contact.jpg` | 422 CONTACT_NOT_ALLOWED，文本框下方红字 |
 | `ac3-429-ratelimit.jpg` | 429 次数上限提示 |
 | `ac4-leave-confirm.jpg` / `ac4-leave-confirm.mp4` | 未发布内容点返回的确认浮层与整段录屏 |
+| `ac4-frame-05-left.jpg` | 点「放弃」后回到信息流，未发布内容没有落库 |
 | `ac5-upload-failed.jpg` / `ac5-retry-success.jpg` | 三张上传失败 → 单张重试后变「已上传」 |
 | `ac6-publish-published.jpg` | 发布成功回到信息流并置顶 |
 | `ac6-publish-pending-review.jpg` | 待审核提示 |
