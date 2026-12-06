@@ -1,16 +1,14 @@
 # npx vitest run
-  ✓ tests/compress.test.ts (3 tests) 8ms
   ✓ tests/token-broker.test.ts (3 tests) 9ms
-  ✓ tests/activity.test.ts (3 tests) 10ms
-  ✓ tests/queue-core.test.ts (13 tests) 14ms
-  ✓ tests/text-tags.test.ts (6 tests) 13ms
-  ✓ tests/picker.test.ts (6 tests) 10ms
-  ✓ tests/publish-controller.test.ts (12 tests) 12ms
   ✓ tests/error-map.test.ts (5 tests) 8ms
-  ✓ tests/upload-queue.test.ts (6 tests) 207ms
-  ✓ tests/leave-guard.test.ts (4 tests) 9ms
+  ✓ tests/picker.test.ts (6 tests) 9ms
+  ✓ tests/leave-guard.test.ts (4 tests) 7ms
+  ✓ tests/queue-core.test.ts (13 tests) 12ms
+  ✓ tests/text-tags.test.ts (6 tests) 12ms
+  ✓ tests/publish-controller.test.ts (12 tests) 10ms
+  ✓ tests/activity.test.ts (3 tests) 6ms
+  ✓ tests/compress.test.ts (3 tests) 7ms
+  ✓ tests/upload-queue.test.ts (6 tests) 202ms
  Test Files  10 passed (10)
       Tests  61 passed (61)
-   Start at  04:06:53
-   Duration  2.03s (tests 35%, import 31%, transform 22%, worker 12%)
 # exit code: 0
